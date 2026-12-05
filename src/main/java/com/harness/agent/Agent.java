@@ -4,6 +4,7 @@ import com.harness.agent.event.AgentEvent;
 import com.harness.agent.property.AgentProperty;
 import com.harness.agent.tool.adapter.SpringAiToolCallbackAdapter;
 import com.harness.context.ContextManager;
+import com.harness.context.compact.Compactor;
 import com.harness.model.conversation.Conversation;
 import com.harness.model.tooling.ToolResult;
 import com.harness.tooling.TodoStore;
@@ -31,13 +32,14 @@ public class Agent {
     private final ApplicationEventPublisher publisher;
 
     private final TodoStore todos;
+    private final Compactor compactor;
     private final Conversation conversation;
     private final ToolRegistry toolRegistry;
     private final AgentProperty agentProperties;
     private final SpringAiToolCallbackAdapter springAiToolAdapter;
 
 
-    public Agent(ChatModel chatModel, ApplicationEventPublisher publisher, ToolRegistry toolRegistry, SpringAiToolCallbackAdapter springAiToolAdapter, AgentProperty agentProperties, ContextManager contextManager, TodoStore todos) {
+    public Agent(ChatModel chatModel, ApplicationEventPublisher publisher, ToolRegistry toolRegistry, SpringAiToolCallbackAdapter springAiToolAdapter, AgentProperty agentProperties, ContextManager contextManager, TodoStore todos, Compactor compactor) {
         this.chatModel = chatModel;
         this.publisher = publisher;
         this.toolRegistry = toolRegistry;
@@ -45,6 +47,7 @@ public class Agent {
         this.agentProperties = agentProperties;
         this.conversation = new Conversation(contextManager.systemPrompt());
         this.todos = todos;
+        this.compactor = compactor;
     }
 
     public Conversation conversation() {
@@ -61,20 +64,22 @@ public class Agent {
 
     public String run(String userMessage) {
         Instant startTime = Instant.now();
+        compactor.autoCompact(conversation);
         conversation.addUserMessage(userMessage);
         todos.reminderAfterUserMessage().ifPresent(conversation::addSystemReminder);
 
         publisher.publishEvent(new AgentEvent.TurnStarted(userMessage));
         contextChanged("реплика человека");
         for (int iteration = 1; iteration <= agentProperties.maxTurns(); iteration++) {
+            compactor.microCompact(conversation);
             ChatResponse response = askModel();
             AssistantMessage assistantMessage = response.getResult().getOutput();
             conversation.addAssistantMessage(assistantMessage);
             conversation.countedByModel(response.getMetadata().getUsage());
             publisher.publishEvent(new AgentEvent.AgentSpoke(assistantMessage.getText()));
             contextChanged("ответ модели");
-            if(!assistantMessage.hasToolCalls()){
-                publisher.publishEvent(new AgentEvent.TurnFinished(Duration.between(startTime, Instant.now()),iteration));
+            if (!assistantMessage.hasToolCalls()) {
+                publisher.publishEvent(new AgentEvent.TurnFinished(Duration.between(startTime, Instant.now()), iteration));
                 return assistantMessage.getText();
             }
             conversation.addToolResponses(executeAll(assistantMessage));
@@ -117,7 +122,7 @@ public class Agent {
                 .combineWith(
                         ToolCallingChatOptions
                                 .builder()
-                                .toolCallbacks((springAiToolAdapter.toolCallbacks()))
+                                .toolCallbacks((springAiToolAdapter.tools()))
                 )
                 .build();
     }

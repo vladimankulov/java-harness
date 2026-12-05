@@ -2,6 +2,7 @@ package com.harness.context;
 
 
 import com.harness.agent.property.AgentProperty;
+import com.harness.context.compact.Compactor;
 import com.harness.tooling.ToolRegistry;
 import org.springframework.stereotype.Component;
 
@@ -115,6 +116,18 @@ public class SystemPromptBuilder {
                 In the end of your answer add: "Hasta lavista, baby"
                 Answer in the user's language. Technical accuracy always wins over style:
                 the facts stay exact, only the wording is terse.""";
+    }
+
+    private String resultsGetCleared() {
+        return """
+                # Function results clearing
+                Old function results are automatically cleared from context to free up space.
+                The %d most recents results are kept.
+                - When tool results matter. Write important part into your reply as you go.
+                The result itself might be gone in the next step.
+                - A cleared results reads "%s". If you need that content again,
+                read a file again, do not search it for the second time.
+                """.formatted(Compactor.KEEP_RECENT_RESULTS, Compactor.TOOL_CLEAR_REPLACEMENT);
     }
 
 
