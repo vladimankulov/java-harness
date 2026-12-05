@@ -48,6 +48,10 @@ public class MachineViewPrinter {
     /**
      * Колонка, до которой выравнивается «[1] СОЗДАТЕЛЬ ·····».
      */
+    /** Ширина полоски занятого места в окне. */
+    private static final int MEMORY_BAR = 32;
+
+    /** Колонка, до которой выравнивается «[1] СОЗДАТЕЛЬ ·····». */
     private static final int ROLE_WIDTH = 18;
 
     private final PrintStream out;
@@ -147,6 +151,20 @@ public class MachineViewPrinter {
         block.add(Ansi.dim(head + " · В НЕЙРОПРОЦЕССОР:"));
         preview.lines().forEach(line -> block.add(rail(line)));
         print(block);
+    }
+
+    /** Сколько места осталось в окне модели: полоска занятого и число свободных токенов. */
+    void showFreeSpace(String cause, int usedTokens, int contextWindow) {
+        int filled = Math.clamp(Math.round((float) usedTokens * MEMORY_BAR / contextWindow), 0, MEMORY_BAR);
+        String bar = "█".repeat(filled) + "░".repeat(MEMORY_BAR - filled);
+        print(Ansi.red("> БЛОК ПАМЯТИ ") + Ansi.brightRed(bar)
+                + " свободно " + thousands(contextWindow - usedTokens)
+                + Ansi.dim(" из %s · %s".formatted(thousands(contextWindow), cause)));
+    }
+
+    /** 16384 → «16 384»: так большое число читается с экрана сразу. */
+    private static String thousands(int number) {
+        return "%,d".formatted(number).replace(',', ' ');
     }
 
     void showTurnLimitReached(int maxTurns) {

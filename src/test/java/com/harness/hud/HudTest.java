@@ -44,7 +44,7 @@ class HudTest {
                         agent,
                         List.of(),
                         TestPermissionConfig.evaluator(
-                                TestPermissionConfig.permissive()));
+                                TestPermissionConfig.permissive()),16384);
     }
 
     private String output() {
@@ -124,7 +124,8 @@ class HudTest {
                                 new PrintStream(buffer, true, StandardCharsets.UTF_8)),
                         agent,
                         List.of(new BashTool(new WorkspaceGuard(properties))),
-                        permissions);
+                        permissions,
+                        16384);
         List<BootLine> lines =
                 org.springframework.test.util.ReflectionTestUtils.invokeMethod(
                         monitor, "collectBootLines", 160);
@@ -145,7 +146,8 @@ class HudTest {
                         agent,
                         List.of(new BashTool(new WorkspaceGuard(properties))),
                         TestPermissionConfig.evaluator(
-                                TestPermissionConfig.permissive()));
+                                TestPermissionConfig.permissive()),
+                        16384);
         List<BootLine> lines =
                 org.springframework.test.util.ReflectionTestUtils.invokeMethod(
                         monitor, "collectBootLines", 160);
