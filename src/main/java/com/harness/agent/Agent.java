@@ -34,25 +34,10 @@ public class Agent {
 
     private final TodoStore todos;
     private final Compactor compactor;
-    static final String BLOCK_NOTICE = """
-            TOOL CALL BLOCKED — HARD RESTRICTION
-
-            The previous tool call was blocked. This operation and all previously failed approaches are strictly forbidden.
-
-            You MUST NOT retry any blocked or previously failed operation, including with identical, equivalent, or superficially modified arguments.
-
-            You MAY continue the original task ONLY if you can identify a genuinely different, untried approach that could make meaningful progress.
-
-            If no such approach exists, you MUST STOP immediately and clearly explain to the user why the task cannot be completed and what is blocking you.
-
-            Under no circumstances attempt a blocked operation again.
-            """;
     private final Conversation conversation;
     private final ToolRegistry toolRegistry;
     private final AgentProperty agentProperties;
     private final SpringAiToolCallbackAdapter springAiToolAdapter;
-    private final RepeatedCallGuard repeatedCallGuard = new RepeatedCallGuard();
-
 
     public Agent(ChatModel chatModel, ApplicationEventPublisher publisher, ToolRegistry toolRegistry, SpringAiToolCallbackAdapter springAiToolAdapter, AgentProperty agentProperties, ContextManager contextManager, TodoStore todos, Compactor compactor) {
         this.chatModel = chatModel;
@@ -98,7 +83,7 @@ public class Agent {
                 publisher.publishEvent(new AgentEvent.TurnFinished(Duration.between(startTime, Instant.now()), iteration));
                 return assistantMessage.getText();
             }
-            executeAll(assistantMessage);
+            executeAll(repeatedCallGuard, assistantMessage);
 
             contextChanged("ответы инструментов");
         }
@@ -121,7 +106,7 @@ public class Agent {
         publisher.publishEvent(new AgentEvent.ContextChanged(cause));
     }
 
-    private void executeAll(AssistantMessage assistantMessage) {
+    private void executeAll(RepeatedCallGuard repeatedCallGuard, AssistantMessage assistantMessage) {
         List<ToolResponseMessage.ToolResponse> toolResponses = new ArrayList<>();
         boolean anyBlocked = false;
         for (AssistantMessage.ToolCall toolCall : assistantMessage.getToolCalls()) {
@@ -132,12 +117,10 @@ public class Agent {
         }
         conversation.addToolResponses(ToolResponseMessage.builder().responses(toolResponses).build());
         if(anyBlocked){
-            conversation.addUserMessage(BLOCK_NOTICE);
+            conversation.addUserMessage(RepeatedCallGuard.BLOCK_NOTICE);
         }else {
             todos.reminderAfterToolResults().ifPresent(conversation::addSystemReminder);
         }
-
-        return ToolResponseMessage.builder().responses(toolResponses).build();
     }
 
     private ChatOptions toolOptions() {
