@@ -44,6 +44,6 @@ public sealed interface AgentEvent {
     record ContextChanged(String cause) implements AgentEvent {
     }
 
-    public record RepeatedCallBlocked(String toolName, int limit) implements AgentEvent {
+    record RepeatedCallBlocked(String toolName, int callCount) implements AgentEvent {
     }
 }

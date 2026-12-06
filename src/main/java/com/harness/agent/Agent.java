@@ -34,6 +34,19 @@ public class Agent {
 
     private final TodoStore todos;
     private final Compactor compactor;
+    static final String BLOCK_NOTICE = """
+            TOOL CALL BLOCKED — HARD RESTRICTION
+
+            The previous tool call was blocked. This operation and all previously failed approaches are strictly forbidden.
+
+            You MUST NOT retry any blocked or previously failed operation, including with identical, equivalent, or superficially modified arguments.
+
+            You MAY continue the original task ONLY if you can identify a genuinely different, untried approach that could make meaningful progress.
+
+            If no such approach exists, you MUST STOP immediately and clearly explain to the user why the task cannot be completed and what is blocking you.
+
+            Under no circumstances attempt a blocked operation again.
+            """;
     private final Conversation conversation;
     private final ToolRegistry toolRegistry;
     private final AgentProperty agentProperties;
@@ -72,6 +85,7 @@ public class Agent {
 
         publisher.publishEvent(new AgentEvent.TurnStarted(userMessage));
         contextChanged("реплика человека");
+        RepeatedCallGuard repeatedCallGuard = new RepeatedCallGuard();
         for (int iteration = 1; iteration <= agentProperties.maxTurns(); iteration++) {
             compactor.microCompact(conversation);
             ChatResponse response = askModel();
@@ -109,19 +123,21 @@ public class Agent {
 
     private void executeAll(AssistantMessage assistantMessage) {
         List<ToolResponseMessage.ToolResponse> toolResponses = new ArrayList<>();
-        boolean isBlockedAny = false;
+        boolean anyBlocked = false;
         for (AssistantMessage.ToolCall toolCall : assistantMessage.getToolCalls()) {
-            ToolResult toolResult = repeatedCallGuard.execute(toolRegistry, toolCall, publisher);
-            isBlockedAny |= repeatedCallGuard.isBlocked();
+            ToolResult toolResult = repeatedCallGuard.execute(toolRegistry,toolCall,publisher);
+            anyBlocked |= repeatedCallGuard.isBlocked();
             todos.countToolResult(toolCall.arguments(), toolResult);
             toolResponses.add(new ToolResponseMessage.ToolResponse(toolCall.id(), toolCall.name(), toolResult.content()));
         }
         conversation.addToolResponses(ToolResponseMessage.builder().responses(toolResponses).build());
-        if (isBlockedAny) {
-            conversation.addUserMessage(RepeatedCallGuard.BLOCK_NOTICE);
-        } else {
+        if(anyBlocked){
+            conversation.addUserMessage(BLOCK_NOTICE);
+        }else {
             todos.reminderAfterToolResults().ifPresent(conversation::addSystemReminder);
         }
+
+        return ToolResponseMessage.builder().responses(toolResponses).build();
     }
 
     private ChatOptions toolOptions() {
