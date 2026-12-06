@@ -7,6 +7,7 @@ import com.harness.context.ContextManager;
 import com.harness.context.GitStatusProvider;
 import com.harness.context.ProjectMemoryLoader;
 import com.harness.context.SystemPromptBuilder;
+import com.harness.context.compact.Compactor;
 import com.harness.tooling.TodoStore;
 import com.harness.tooling.Tool;
 import com.harness.tooling.ToolRegistry;

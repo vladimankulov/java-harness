@@ -20,7 +20,7 @@ public class Compactor {
     public static final String TOOL_CLEAR_REPLACEMENT = "<Old tool result content cleared>";
 
     private static final int AUTO_COMPACT_PERCENTAGE = 40;
-    private static final String AUTO_COMPACT_REQUEST = """
+    public static final String AUTO_COMPACT_REQUEST = """
             Summarize the conversation above. This summary will REPLACE the conversation:
             everything you leave out is lost. Respond with plain text only, do not use tools.
             
@@ -36,13 +36,13 @@ public class Compactor {
             8. The exact next step.
             """;
 
-    private static final String AUTO_COMPACT_EXPLANATION_HEADER = """
+    public static final String AUTO_COMPACT_EXPLANATION_HEADER = """
             This conversation is being continued from a previous conversation that ran out of context.
             This summary below covers the earlier portion of the conversation.
             
             """;
 
-    private final Set<String> toolForClearing = Set.of("Bash", "Read", "Edit", "Write");
+    private final Set<String> toolForClearing = Set.of("Bash", "Read", "Edit", "Write", "Glob", "Grep");
 
     private final ChatModel chatModel;
     private final int compactThreshold;

@@ -2,10 +2,12 @@ package com.harness.agent;
 
 import com.harness.agent.property.AgentProperty;
 import com.harness.agent.tool.adapter.SpringAiToolCallbackAdapter;
+import com.harness.config.property.PermissionProperty;
 import com.harness.context.ContextManager;
 import com.harness.context.GitStatusProvider;
 import com.harness.context.ProjectMemoryLoader;
 import com.harness.context.SystemPromptBuilder;
+import com.harness.context.compact.Compactor;
 import com.harness.model.permission.enums.PermissionMode;
 import com.harness.model.tooling.ToolContext;
 import com.harness.model.tooling.ToolResult;
@@ -94,7 +96,7 @@ class BashMissionOllamaTest {
                         properties,
                         context,
                         new TodoStore(16_384),
-                        new com.harness.context.Compactor(chatModel, events, 16_384));
+                        new Compactor(chatModel, events, 16_384));
 
         String answer = agent.run("Запусти тесты проекта и скажи, всё ли зелено.");
 

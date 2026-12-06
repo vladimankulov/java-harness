@@ -1,8 +1,9 @@
 package com.harness.context;
 
-import com.harness.agent.Conversation;
-import com.harness.agent.ScriptedChatModel;
 import com.harness.agent.event.AgentEvent;
+import com.harness.context.compact.Compactor;
+import com.harness.model.conversation.Conversation;
+import fixtures.ScriptedChatModel;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
@@ -27,12 +28,12 @@ class CompactorTest {
         addRecentResults(conversation);
         int before = conversation.tokens();
 
-        compactor.microcompact(conversation);
+        compactor.microCompact(conversation);
 
-        assertThat(contents(conversation)).containsExactly(Compactor.CLEARED,
+        assertThat(contents(conversation)).containsExactly(Compactor.TOOL_CLEAR_REPLACEMENT,
                 "отчёт", "учёт", "сборки", "incident/team-calendar.md", "календарь");
         assertThat(conversation.tokens()).isLessThan(before);
-        assertThat(events).containsExactly(new AgentEvent.ContextChanged("микрокомпакт"));
+        assertThat(events).containsExactly(new AgentEvent.ContextChanged("microCompact"));
     }
 
     @Test
@@ -41,7 +42,7 @@ class CompactorTest {
         conversation.addToolResponses(results(new ToolResponse("1", "TodoWrite", "план обновлён ".repeat(50))));
         addRecentResults(conversation);
 
-        compactor.microcompact(conversation);
+        compactor.microCompact(conversation);
 
         assertThat(contents(conversation)).first().isEqualTo("план обновлён ".repeat(50));
         assertThat(events).isEmpty();
@@ -53,8 +54,8 @@ class CompactorTest {
         conversation.addToolResponses(results(new ToolResponse("1", "Read", "журнал ".repeat(500))));
         addRecentResults(conversation);
 
-        compactor.microcompact(conversation);
-        compactor.microcompact(conversation);
+        compactor.microCompact(conversation);
+        compactor.microCompact(conversation);
 
         assertThat(events).hasSize(1);
     }
@@ -65,7 +66,7 @@ class CompactorTest {
         conversation.addToolResponses(results(new ToolResponse("1", "Glob", "hr/x.md")));
         addRecentResults(conversation);
 
-        compactor.microcompact(conversation);
+        compactor.microCompact(conversation);
 
         assertThat(contents(conversation)).first().isEqualTo("hr/x.md");
         assertThat(events).isEmpty();
@@ -76,7 +77,7 @@ class CompactorTest {
         Conversation conversation = new Conversation("SYSTEM");
         conversation.addUserMessage("карточки подозреваемых");
 
-        compactor.autocompact(conversation);
+        compactor.microCompact(conversation);
 
         assertThat(model.callCount()).isZero();
         assertThat(conversation.toPromptMessages()).hasSize(2);
@@ -89,19 +90,21 @@ class CompactorTest {
         conversation.addUserMessage("карточки ".repeat(250));
         int before = conversation.tokens();
 
-        compactor.autocompact(conversation);
+        compactor.autoCompact(conversation);
 
         List<Message> request = model.lastPrompt().getInstructions();
         assertThat(request.get(1).getText()).startsWith("карточки");
-        assertThat(request.getLast().getText()).isEqualTo(Compactor.SUMMARY_REQUEST);
+        assertThat(request.getLast().getText()).isEqualTo(Compactor.AUTO_COMPACT_REQUEST);
         assertThat(conversation.toPromptMessages())
                 .extracting(Message::getText)
-                .containsExactly("SYSTEM", Compactor.SUMMARY_HEADER + "пересказ");
+                .containsExactly("SYSTEM", Compactor.AUTO_COMPACT_EXPLANATION_HEADER + "пересказ");
         assertThat(conversation.tokens()).isLessThan(before);
-        assertThat(events).containsExactly(new AgentEvent.ContextChanged("автокомпакт"));
+        assertThat(events).containsExactly(new AgentEvent.ContextChanged("autoCompact"));
     }
 
-    /** Столько свежих ответов, сколько микрокомпакт не трогает. */
+    /**
+     * Столько свежих ответов, сколько микрокомпакт не трогает.
+     */
     private static void addRecentResults(Conversation conversation) {
         conversation.addToolResponses(results(new ToolResponse("r1", "Read", "отчёт")));
         conversation.addToolResponses(results(new ToolResponse("r2", "Read", "учёт")));

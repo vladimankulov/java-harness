@@ -121,9 +121,9 @@ public class SystemPromptBuilder {
 
     private String resultsGetCleared() {
         return """
-                # Function results clearing
+                # Function result clearing
                 Old function results are automatically cleared from context to free up space.
-                The %d most recents results are kept.
+                The %d most recent results are always kept.
                 - When tool results matter. Write important part into your reply as you go.
                 The result itself might be gone in the next step.
                 - A cleared results reads "%s". If you need that content again,

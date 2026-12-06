@@ -1,5 +1,6 @@
 package com.harness.context;
 
+import com.harness.context.compact.Compactor;
 import fixtures.TestPermissionConfig;
 import com.harness.agent.property.AgentProperty;
 import com.harness.model.tooling.ToolContext;
@@ -92,7 +93,7 @@ class SystemPromptBuilderTest {
         assertThat(prompt).contains(
                 "# Function result clearing",
                 "The " + Compactor.KEEP_RECENT_RESULTS + " most recent results are always kept.",
-                Compactor.CLEARED);
+                Compactor.TOOL_CLEAR_REPLACEMENT);
     }
 
     /** Главный тезис урока: характер — это данные, а не код. */
