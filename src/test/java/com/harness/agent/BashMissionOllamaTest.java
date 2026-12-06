@@ -65,7 +65,7 @@ class BashMissionOllamaTest {
                     }
                 });
         // Проверка запуска тестов не должна давать модели возможность менять исходники.
-        com.harness.config.property.PermissionProperty permissions =
+        PermissionProperty permissions =
                 TestPermissionConfig.properties(
                         PermissionMode.DEFAULT, List.of(), List.of("Edit", "Write"), List.of());
         PermissionPrompt prompt =
@@ -93,7 +93,8 @@ class BashMissionOllamaTest {
                         new SpringAiToolCallbackAdapter(registry),
                         properties,
                         context,
-                        new TodoStore(16_384));
+                        new TodoStore(16_384),
+                        new com.harness.context.Compactor(chatModel, events, 16_384));
 
         String answer = agent.run("Запусти тесты проекта и скажи, всё ли зелено.");
 

@@ -29,6 +29,7 @@ public class SystemPromptBuilder {
         sections.add(actionsWithCare());  // не пользуйся оружием без спросу
         sections.add(usingYourTools()); // список + других инструментов нет
         sections.add(toneAndStyle()); // коротко, но с номерами строк
+        sections.add(resultsGetCleared());
         if (agentProperties.personalityEnabled()) sections.add(personality());
         sections.addAll(dynamicContext);
         return String.join("\n\n", sections);

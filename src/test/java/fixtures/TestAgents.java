@@ -48,7 +48,8 @@ public final class TestAgents {
                 new SpringAiToolCallbackAdapter(registry),
                 properties,
                 context(registry, properties),
-                todos);
+                todos,
+                new Compactor(model, events, 16_384));
     }
 
     /**
