@@ -16,18 +16,34 @@ public sealed interface AgentEvent {
     record TurnFinished(Duration duration, int iteration) implements AgentEvent {
     }
 
-     record ToolCallStarted(String toolName, String description) implements AgentEvent { }
-     record ToolCallFinished(String toolName, boolean error, String preview, Duration duration) implements AgentEvent { }
-     record TurnLimitReached(int maxTurns) implements AgentEvent { }
+    record ToolCallStarted(String toolName, String description) implements AgentEvent {
+    }
+
+    record ToolCallFinished(String toolName, boolean error, String preview, Duration duration) implements AgentEvent {
+    }
+
+    record TurnLimitReached(int maxTurns) implements AgentEvent {
+    }
 
 
-    record PermissionRequested(String toolName, String target, String reason) implements AgentEvent { }
+    record PermissionRequested(String toolName, String target, String reason) implements AgentEvent {
+    }
 
-    record PermissionResolved(String toolName, boolean granted) implements AgentEvent { }
+    record PermissionResolved(String toolName, boolean granted) implements AgentEvent {
+    }
 
-    /** Агент переписал план. Событие публикует сам инструмент: только он знает, что список изменился. */
-    record TodosUpdated(List<TodoItem> todos) implements AgentEvent { }
+    /**
+     * Агент переписал план. Событие публикует сам инструмент: только он знает, что список изменился.
+     */
+    record TodosUpdated(List<TodoItem> todos) implements AgentEvent {
+    }
 
-    /** В разговоре что-то изменилось — пора пересчитать свободное место в окне. */
-    record ContextChanged(String cause) implements AgentEvent { }
+    /**
+     * В разговоре что-то изменилось — пора пересчитать свободное место в окне.
+     */
+    record ContextChanged(String cause) implements AgentEvent {
+    }
+
+    public record RepeatedCallBlocked(String toolName, int limit) implements AgentEvent {
+    }
 }

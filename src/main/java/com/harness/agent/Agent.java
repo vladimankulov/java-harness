@@ -9,6 +9,7 @@ import com.harness.model.conversation.Conversation;
 import com.harness.model.tooling.ToolResult;
 import com.harness.tooling.TodoStore;
 import com.harness.tooling.ToolRegistry;
+import com.harness.tooling.guard.RepeatedCallGuard;
 import org.jspecify.annotations.Nullable;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
@@ -37,6 +38,7 @@ public class Agent {
     private final ToolRegistry toolRegistry;
     private final AgentProperty agentProperties;
     private final SpringAiToolCallbackAdapter springAiToolAdapter;
+    private final RepeatedCallGuard repeatedCallGuard = new RepeatedCallGuard();
 
 
     public Agent(ChatModel chatModel, ApplicationEventPublisher publisher, ToolRegistry toolRegistry, SpringAiToolCallbackAdapter springAiToolAdapter, AgentProperty agentProperties, ContextManager contextManager, TodoStore todos, Compactor compactor) {
@@ -82,8 +84,8 @@ public class Agent {
                 publisher.publishEvent(new AgentEvent.TurnFinished(Duration.between(startTime, Instant.now()), iteration));
                 return assistantMessage.getText();
             }
-            conversation.addToolResponses(executeAll(assistantMessage));
-            todos.reminderAfterToolResults().ifPresent(conversation::addSystemReminder);
+            executeAll(assistantMessage);
+
             contextChanged("ответы инструментов");
         }
         publisher.publishEvent(new AgentEvent.TurnLimitReached(agentProperties.maxTurns()));
@@ -105,14 +107,21 @@ public class Agent {
         publisher.publishEvent(new AgentEvent.ContextChanged(cause));
     }
 
-    private ToolResponseMessage executeAll(AssistantMessage assistantMessage) {
+    private void executeAll(AssistantMessage assistantMessage) {
         List<ToolResponseMessage.ToolResponse> toolResponses = new ArrayList<>();
+        boolean isBlockedAny = false;
         for (AssistantMessage.ToolCall toolCall : assistantMessage.getToolCalls()) {
-            ToolResult toolResult = toolRegistry.execute(toolCall.name(), toolCall.arguments());
+            ToolResult toolResult = repeatedCallGuard.execute(toolRegistry, toolCall, publisher);
+            isBlockedAny |= repeatedCallGuard.isBlocked();
             todos.countToolResult(toolCall.arguments(), toolResult);
             toolResponses.add(new ToolResponseMessage.ToolResponse(toolCall.id(), toolCall.name(), toolResult.content()));
         }
-        return ToolResponseMessage.builder().responses(toolResponses).build();
+        conversation.addToolResponses(ToolResponseMessage.builder().responses(toolResponses).build());
+        if (isBlockedAny) {
+            conversation.addUserMessage(RepeatedCallGuard.BLOCK_NOTICE);
+        } else {
+            todos.reminderAfterToolResults().ifPresent(conversation::addSystemReminder);
+        }
     }
 
     private ChatOptions toolOptions() {
