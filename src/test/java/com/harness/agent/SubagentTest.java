@@ -70,13 +70,13 @@ class SubagentTest {
     private Agent scout(ScriptedChatModel model, AgentProperty properties, ToolRegistry registry, TodoStore todos) {
         return new Agent.Builder(model, events, properties, new Compactor(model, events, 16_384))
                 .tools(registry)
-                .systemPrompt(SubagentFactory.SUBAGENT_PROMPT)
+                .systemPrompt(SubAgentFactory.SUBAGENT_PROMPT)
                 .todos(todos)
                 .agentId("scout-1")
                 .build();
     }
 
-    private SubagentFactory factory(ScriptedChatModel model) {
+    private SubAgentFactory factory(ScriptedChatModel model) {
         ToolRegistry registry = TestPermissionConfig.registry(List.of(), events, new FileStateGuard(),
                 TestPermissionConfig.permissive(), TestPermissionConfig.allowOnce());
         DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
@@ -84,7 +84,7 @@ class SubagentTest {
         beans.registerBeanDefinition("agentBuilder", new RootBeanDefinition(Agent.Builder.class,
                 ConfigurableBeanFactory.SCOPE_PROTOTYPE,
                 () -> new Agent.Builder(model, events, new AgentProperty(20, ".", true), new Compactor(model, events, 16_384))));
-        return new SubagentFactory(beans.getBeanProvider(Agent.Builder.class), beans.getBeanProvider(ToolRegistry.class),
+        return new SubAgentFactory(beans.getBeanProvider(Agent.Builder.class), beans.getBeanProvider(ToolRegistry.class),
                 TestPermissionConfig.context(new FileStateGuard()), 16_384);
     }
 
@@ -138,7 +138,7 @@ class SubagentTest {
 
         subagent(model).run("найди ключи");
 
-        assertThat(model.lastPrompt().getInstructions().getFirst().getText()).isEqualTo(SubagentFactory.SUBAGENT_PROMPT);
+        assertThat(model.lastPrompt().getInstructions().getFirst().getText()).isEqualTo(SubAgentFactory.SUBAGENT_PROMPT);
     }
 
     @Test

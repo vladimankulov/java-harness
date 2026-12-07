@@ -25,13 +25,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AgentToolTest {
 
     @Autowired
-    private SubagentFactory subagents;
+    private SubAgentFactory subagents;
 
     @Autowired
     private ToolRegistry registry;
 
     private List<String> subagentTools() {
-        return registry.tools().stream().filter(SubagentFactory::allowedForSubagent).map(Tool::name).toList();
+        return registry.tools().stream().filter(SubAgentFactory::allowedForSubagent).map(Tool::name).toList();
     }
 
     @Test

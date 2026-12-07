@@ -1,7 +1,7 @@
 package com.harness.tooling.impl;
 
 import com.harness.agent.Agent;
-import com.harness.agent.SubagentFactory;
+import com.harness.agent.SubAgentFactory;
 import com.harness.model.tooling.ToolContext;
 import com.harness.model.tooling.ToolResult;
 import com.harness.tooling.Tool;
@@ -24,10 +24,10 @@ public class SubAgentTool implements Tool<SubAgentTool.Input> {
             + "\n\nLaunch multiple agents concurrently whenever possible, to maximize performance;"
             + " to do that, use a single message with multiple tool uses.";
 
-    private final SubagentFactory subAgentFactory;
+    private final SubAgentFactory subAgentFactory;
     private final ApplicationEventPublisher eventPublisher;
 
-    public SubAgentTool(SubagentFactory subAgentFactory, ApplicationEventPublisher eventPublisher) {
+    public SubAgentTool(SubAgentFactory subAgentFactory, ApplicationEventPublisher eventPublisher) {
         this.subAgentFactory = subAgentFactory;
         this.eventPublisher = eventPublisher;
     }
