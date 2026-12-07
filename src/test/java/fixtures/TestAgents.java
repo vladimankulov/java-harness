@@ -42,20 +42,16 @@ public final class TestAgents {
                         todos,
                         TestPermissionConfig.permissive(),
                         TestPermissionConfig.allowOnce());
-        return new Agent(
-                model,
-                events,
-                registry,
-                new SpringAiToolCallbackAdapter(registry),
-                properties,
-                context(registry, properties),
-                todos,
-                new Compactor(model, events, 16_384));
+        return new Agent.Builder(model, events, properties, new Compactor(model, events, 16_384))
+                .tools(registry)
+                .systemPrompt(context(registry, properties).systemPrompt())
+                .todos(todos)
+                .build();
     }
 
     /**
-     * Настоящий {@link ContextManager}, а не заглушка: весь контекст — обычные объекты
-     * с конструкторами, и собрать их руками дешевле, чем объяснять подмену.
+     * Настоящий {@link ContextManager}, а не заглушка: весь контекст — обычные объекты с
+     * конструкторами, и собрать их руками дешевле, чем объяснять подмену.
      */
     private static ContextManager context(ToolRegistry registry, AgentProperty properties) {
         return new ContextManager(

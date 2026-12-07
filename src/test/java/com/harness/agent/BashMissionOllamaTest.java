@@ -87,16 +87,13 @@ class BashMissionOllamaTest {
                         new ProjectMemoryLoader(properties),
                         new SystemPromptBuilder(registry, properties),
                         properties);
-        Agent agent =
-                new Agent(
-                        chatModel,
-                        events,
-                        registry,
-                        new SpringAiToolCallbackAdapter(registry),
-                        properties,
-                        context,
-                        new TodoStore(16_384),
-                        new Compactor(chatModel, events, 16_384));
+        Agent agent = new Agent.Builder(
+                chatModel, events, properties,
+                new com.harness.context.Compactor(chatModel, events, 16_384))
+                .tools(registry)
+                .systemPrompt(context.systemPrompt())
+                .todos(new com.harness.tool.TodoStore(16_384))
+                .build();
 
         String answer = agent.run("Запусти тесты проекта и скажи, всё ли зелено.");
 
@@ -107,5 +104,6 @@ class BashMissionOllamaTest {
         assertThat(executed.get().error()).isFalse();
         assertThat(executed.get().content()).contains("exitCode: 0", "BUILD SUCCESS");
         assertThat(answer).isNotBlank();
+        System.out.println("ЖИВАЯ МИССИЯ: " + answer);
     }
 }

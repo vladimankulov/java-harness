@@ -4,11 +4,9 @@ import com.harness.tooling.Tool;
 import com.harness.tooling.ToolRegistry;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
-import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-@Component
 public class SpringAiToolCallbackAdapter {
     private final ToolRegistry toolRegistry;
 
