@@ -6,13 +6,14 @@ import com.harness.model.tooling.ToolContext;
 import com.harness.model.tooling.ToolResult;
 import com.harness.tooling.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 @Component
 public class SubAgentTool implements Tool<SubAgentTool.Input> {
     public static final String NAME = "Task";
-    static final String AFTER_REPORT = "This was the agent's report; the user cannot see it. Do not repeat the agent's"
+    public static final String AFTER_REPORT = "This was the agent's report; the user cannot see it. Do not repeat the agent's"
             + " work yourself — trust the report and move on to the next step of the task.";
 
     static final String EXPLORE_LINE = "- Explore: Fast agent specialized for exploring codebases. Use this when you need"
@@ -24,9 +25,11 @@ public class SubAgentTool implements Tool<SubAgentTool.Input> {
             + " to do that, use a single message with multiple tool uses.";
 
     private final SubagentFactory subAgentFactory;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public SubAgentTool(SubagentFactory subAgentFactory) {
+    public SubAgentTool(SubagentFactory subAgentFactory, ApplicationEventPublisher eventPublisher) {
         this.subAgentFactory = subAgentFactory;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override

@@ -1,14 +1,19 @@
 package com.harness.agent;
 
-import com.harness.TestPermissionConfig;
+
 import com.harness.agent.event.AgentEvent;
-import com.harness.context.Compactor;
-import com.harness.tool.FileStateCache;
-import com.harness.tool.TodoStore;
-import com.harness.tool.Tool;
-import com.harness.tool.ToolContext;
-import com.harness.tool.ToolRegistry;
-import com.harness.tool.ToolResult;
+import com.harness.agent.property.AgentProperty;
+import com.harness.context.compact.Compactor;
+import com.harness.model.tooling.ToolContext;
+import com.harness.model.tooling.ToolResult;
+import com.harness.tooling.TodoStore;
+import com.harness.tooling.Tool;
+import com.harness.tooling.ToolRegistry;
+import com.harness.tooling.guard.FileStateGuard;
+import com.harness.tooling.impl.SubAgentTool;
+import fixtures.RecordingEventPublisher;
+import fixtures.ScriptedChatModel;
+import fixtures.TestPermissionConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
@@ -19,7 +24,7 @@ import org.springframework.beans.factory.support.RootBeanDefinition;
 
 import java.util.List;
 
-import static com.harness.agent.TestAgents.agent;
+import static fixtures.TestAgents.agent;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -30,11 +35,13 @@ class SubagentTest {
 
     private final RecordingEventPublisher events = new RecordingEventPublisher();
 
-    /** Инструмент с именем {@code Task}: главному агенту важно только, есть ли он в реестре. */
+    /**
+     * Инструмент с именем {@code Task}: главному агенту важно только, есть ли он в реестре.
+     */
     static class TaskStub implements Tool<String> {
         @Override
         public String name() {
-            return AgentTool.NAME;
+            return SubAgentTool.NAME;
         }
 
         @Override
@@ -55,12 +62,12 @@ class SubagentTest {
 
     private Agent subagent(ScriptedChatModel model) {
         TodoStore todos = new TodoStore(16_384);
-        ToolRegistry registry = TestPermissionConfig.registry(List.of(), events, new FileStateCache(), todos,
+        ToolRegistry registry = TestPermissionConfig.registry(List.of(), events, new FileStateGuard(), todos,
                 TestPermissionConfig.permissive(), TestPermissionConfig.allowOnce());
-        return scout(model, new AgentProperties(20, ".", true), registry, todos);
+        return scout(model, new AgentProperty(20, ".", true), registry, todos);
     }
 
-    private Agent scout(ScriptedChatModel model, AgentProperties properties, ToolRegistry registry, TodoStore todos) {
+    private Agent scout(ScriptedChatModel model, AgentProperty properties, ToolRegistry registry, TodoStore todos) {
         return new Agent.Builder(model, events, properties, new Compactor(model, events, 16_384))
                 .tools(registry)
                 .systemPrompt(SubagentFactory.SUBAGENT_PROMPT)
@@ -70,15 +77,15 @@ class SubagentTest {
     }
 
     private SubagentFactory factory(ScriptedChatModel model) {
-        ToolRegistry registry = TestPermissionConfig.registry(List.of(), events, new FileStateCache(),
+        ToolRegistry registry = TestPermissionConfig.registry(List.of(), events, new FileStateGuard(),
                 TestPermissionConfig.permissive(), TestPermissionConfig.allowOnce());
         DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
         beans.registerSingleton("toolRegistry", registry);
         beans.registerBeanDefinition("agentBuilder", new RootBeanDefinition(Agent.Builder.class,
                 ConfigurableBeanFactory.SCOPE_PROTOTYPE,
-                () -> new Agent.Builder(model, events, new AgentProperties(20, ".", true), new Compactor(model, events, 16_384))));
+                () -> new Agent.Builder(model, events, new AgentProperty(20, ".", true), new Compactor(model, events, 16_384))));
         return new SubagentFactory(beans.getBeanProvider(Agent.Builder.class), beans.getBeanProvider(ToolRegistry.class),
-                TestPermissionConfig.context(new FileStateCache()), 16_384);
+                TestPermissionConfig.context(new FileStateGuard()), 16_384);
     }
 
     private static List<String> userTexts(List<Message> request) {
@@ -98,7 +105,9 @@ class SubagentTest {
                 .noneMatch(AgentEvent.ContextChanged.class::isInstance);
     }
 
-    /** Предел разведчика — не конец миссии: главный агент получит отчёт о пределе и продолжит. */
+    /**
+     * Предел разведчика — не конец миссии: главный агент получит отчёт о пределе и продолжит.
+     */
     @Test
     void subagentLimitDoesNotEndTheMission() {
         ScriptedChatModel model = new ScriptedChatModel().then(AssistantMessage.builder()
@@ -106,9 +115,9 @@ class SubagentTest {
                 .toolCalls(List.of(new AssistantMessage.ToolCall("call-1", "function", "Read", "{}")))
                 .build());
         TodoStore todos = new TodoStore(16_384);
-        ToolRegistry registry = TestPermissionConfig.registry(List.of(), events, new FileStateCache(), todos,
+        ToolRegistry registry = TestPermissionConfig.registry(List.of(), events, new FileStateGuard(), todos,
                 TestPermissionConfig.permissive(), TestPermissionConfig.allowOnce());
-        Agent scout = scout(model, new AgentProperties(1, ".", true), registry, todos);
+        Agent scout = scout(model, new AgentProperty(1, ".", true), registry, todos);
 
         assertThat(scout.run("найди ключи")).contains("предел");
         assertThat(events.events()).noneMatch(AgentEvent.TurnLimitReached.class::isInstance);
@@ -141,7 +150,7 @@ class SubagentTest {
         main.run("второй вопрос");
 
         assertThat(userTexts(model.lastPrompt().getInstructions()))
-                .filteredOn(text -> text.contains(AgentTool.LISTING_REMINDER))
+                .filteredOn(text -> text.contains(SubAgentTool.LISTING_REMINDER))
                 .hasSize(1);
     }
 
@@ -152,16 +161,16 @@ class SubagentTest {
         agent(model, events).run("вопрос");
 
         assertThat(userTexts(model.lastPrompt().getInstructions()))
-                .noneMatch(text -> text.contains(AgentTool.LISTING_REMINDER));
+                .noneMatch(text -> text.contains(SubAgentTool.LISTING_REMINDER));
     }
 
     @Test
     void taskReturnsReportAndAsksNotToRepeatTheWork() {
-        AgentTool task = new AgentTool(factory(ScriptedChatModel.replyingWith("ключи: phone, tel")), events);
+        SubAgentTool task = new SubAgentTool(factory(ScriptedChatModel.replyingWith("ключи: phone, tel")), events);
 
-        ToolResult result = task.call(new AgentTool.Input("ключи west", "выпиши ключи"), TestPermissionConfig.context(new FileStateCache()));
+        ToolResult result = task.call(new SubAgentTool.Input("ключи west", "выпиши ключи"), TestPermissionConfig.context(new FileStateGuard()));
 
-        assertThat(result.content()).isEqualTo("ключи: phone, tel\n\n" + AgentTool.AFTER_REPORT);
+        assertThat(result.content()).isEqualTo("ключи: phone, tel\n\n" + SubAgentTool.AFTER_REPORT);
         List<AgentEvent> scouting = events.events().stream()
                 .filter(event -> event instanceof AgentEvent.SubagentStarted || event instanceof AgentEvent.SubagentFinished)
                 .toList();
