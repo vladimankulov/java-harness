@@ -2,6 +2,8 @@ package com.harness.hud;
 
 import com.harness.agent.Agent;
 import com.harness.agent.event.AgentEvent;
+import com.harness.cli.SlashCommand;
+import com.harness.context.ContextManager;
 import com.harness.context.TokenEstimator;
 import com.harness.tooling.Tool;
 import com.harness.permission.PermissionEvaluator;
@@ -26,14 +28,19 @@ public class Hud {
     private final List<Tool<?>> tools;
     private final PermissionEvaluator permissions;
     private final int contextWindow;
+    private final ContextManager contextManager;
+    private final List<SlashCommand> commands;
 
     public Hud(MachineViewPrinter machinePrinter, Agent agent, List<Tool<?>> tools, PermissionEvaluator permissions,
-               @Value("${spring.ai.ollama.chat.num-ctx}") int contextWindow) {
+               @Value("${spring.ai.ollama.chat.num-ctx}") int contextWindow,
+               ContextManager contextManager, List<SlashCommand> commands) {
         this.machinePrinter = machinePrinter;
         this.agent = agent;
         this.tools = tools;
         this.permissions = permissions;
         this.contextWindow = contextWindow;
+        this.contextManager = contextManager;
+        this.commands = commands;
     }
 
     @EventListener(ApplicationStartedEvent.class)
@@ -65,6 +72,12 @@ public class Hud {
                     plural(tools.size(), "инструмент", "инструмента", "инструментов")));
         }
 
+        lines.put(BodyPart.SKYNET_DATABASE, BootLine.of(BodyPart.SKYNET_DATABASE, BootStatus.ONLINE,
+                contextManager.getClass().getSimpleName()));
+        if (!commands.isEmpty()) {
+            lines.put(BodyPart.COMMS_CHANNEL, BootLine.of(BodyPart.COMMS_CHANNEL, BootStatus.ONLINE,
+                    plural(commands.size(), "команда", "команды", "команд")));
+        }
 
         return List.copyOf(lines.values());
 

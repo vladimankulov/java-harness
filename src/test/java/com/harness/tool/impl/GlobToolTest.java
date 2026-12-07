@@ -71,6 +71,22 @@ class GlobToolTest {
         assertThat(result.content()).contains("Root.java");
     }
 
+    /**
+     * То же посреди шаблона: {@code demo/**}{@code /*.java} обязано найти файлы прямо в {@code demo}.
+     * Иначе модель получает «ничего не найдено» про файл, который лежит на месте, и перебирает шаблоны.
+     */
+    @Test
+    void doubleStarInTheMiddleMatchesZeroFolders() throws IOException {
+        create("src/main/java/com/harness/demo/TargetPractice.java");
+        create("src/main/java/com/harness/demo/deep/Inner.java");
+
+        ToolResult result = glob("**/com/harness/demo/**/*.java", null);
+
+        assertThat(result.content()).contains(
+                "src/main/java/com/harness/demo/TargetPractice.java",
+                "src/main/java/com/harness/demo/deep/Inner.java");
+    }
+
     @Test
     void свежиеФайлыИдутПервыми() throws IOException {
         create("old.java");

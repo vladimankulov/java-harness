@@ -46,6 +46,12 @@ class AgentToolTest {
         assertThat(subagentTools()).doesNotContain("Task");
     }
 
+    /** План ведёт главный агент: у разведчика своя короткая задача и нет пунктов, которые надо отмечать. */
+    @Test
+    void planStaysWithMainAgent() {
+        assertThat(subagentTools()).doesNotContain("TodoWrite");
+    }
+
     @Test
     void mainAgentCanCallSubagent() {
         assertThat(registry.tools()).extracting(Tool::name).contains("Task");

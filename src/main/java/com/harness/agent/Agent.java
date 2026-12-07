@@ -103,8 +103,8 @@ public class Agent {
 
             contextChanged("ответы инструментов");
         }
-        publisher.publishEvent(new AgentEvent.TurnLimitReached(agentProperties.maxTurns()));
         if (isMain()) {
+            publisher.publishEvent(new AgentEvent.TurnLimitReached(agentProperties.maxTurns()));
             publisher.publishEvent(new AgentEvent.TurnFinished(Duration.between(startTime, Instant.now()), agentProperties.maxTurns()));
         }
         return "Достигнут предел в %d итераций — задача не завершена.".formatted(agentProperties.maxTurns());
@@ -154,6 +154,13 @@ public class Agent {
                 )
                 .build();
     }
+
+    public void clear() {
+        conversation.clear();
+        todos.replace(List.of());
+        agentsListed = false;
+    }
+
 
     public static final class Builder {
 

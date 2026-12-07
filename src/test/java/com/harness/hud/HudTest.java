@@ -25,11 +25,17 @@ import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 
 class HudTest {
 
+    private ByteArrayOutputStream buffer;
+    private Conversation conversation;
     private Hud hud;
     private Agent agent;
     private Conversation conversation;
     private ByteArrayOutputStream buffer;
 
+    /**
+     * HUD тестируется отдельно от агента: на вход — события, на выход — текст. История настоящая,
+     * агент — заглушка: монитору нужен только снимок разговора.
+     */
     @BeforeEach
     void setUp() {
         buffer = new ByteArrayOutputStream();
@@ -43,8 +49,9 @@ class HudTest {
                                 new PrintStream(buffer, true, StandardCharsets.UTF_8)),
                         agent,
                         List.of(),
-                        TestPermissionConfig.evaluator(
-                                TestPermissionConfig.permissive()),16384);
+                        com.harness.TestPermissionConfig.evaluator(
+                                com.harness.TestPermissionConfig.permissive()),
+                        16384, Mockito.mock(ContextManager.class), List.of());
     }
 
     private String output() {
@@ -125,7 +132,7 @@ class HudTest {
                         agent,
                         List.of(new BashTool(new WorkspaceGuard(properties))),
                         permissions,
-                        16384);
+                        16384, Mockito.mock(ContextManager.class), List.of());
         List<BootLine> lines =
                 org.springframework.test.util.ReflectionTestUtils.invokeMethod(
                         monitor, "collectBootLines", 160);
