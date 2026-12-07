@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 @Component
 public class ToolRegistry {
@@ -92,4 +93,7 @@ public class ToolRegistry {
     }
 
 
+    public ToolRegistry subset(Predicate<Tool<?>> allowed, ToolContext toolContext) {
+        return new ToolRegistry(tools().stream().filter(allowed).toList(), applicationEventPublisher, toolContext, permissionGate);
+    }
 }

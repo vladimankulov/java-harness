@@ -19,43 +19,45 @@ import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
-@Service
 public class Agent {
-
-
-    private final ApplicationEventPublisher publisher;
 
     private final TodoStore todos;
     private final Compactor compactor;
+    private final ChatModel chatModel;
     private final Conversation conversation;
     private final ToolRegistry toolRegistry;
     private final AgentProperty agentProperties;
+    private final ApplicationEventPublisher publisher;
     private final SpringAiToolCallbackAdapter springAiToolAdapter;
 
-    public Agent(ChatModel chatModel, ApplicationEventPublisher publisher, ToolRegistry toolRegistry, SpringAiToolCallbackAdapter springAiToolAdapter, AgentProperty agentProperties, ContextManager contextManager, TodoStore todos, Compactor compactor) {
-        this.chatModel = chatModel;
-        this.publisher = publisher;
-        this.toolRegistry = toolRegistry;
-        this.springAiToolAdapter = springAiToolAdapter;
-        this.agentProperties = agentProperties;
-        this.conversation = new Conversation(contextManager.systemPrompt());
-        this.todos = todos;
-        this.compactor = compactor;
+    private final @Nullable String agentId;
+
+    private Agent(Builder builder) {
+        this.chatModel = builder.chatModel;
+        this.publisher = builder.publisher;
+        this.toolRegistry = builder.toolRegistry;
+        this.springAiToolAdapter = builder.springAiToolAdapter;
+        this.agentProperties = builder.agentProperties;
+        this.conversation = new Conversation(builder.systemPrompt);
+        this.todos = builder.todos;
+        this.compactor = builder.compactor;
+        this.agentId = builder.agentId;
     }
 
     public Conversation conversation() {
         return conversation;
     }
 
-    private final ChatModel chatModel;
-
+    private boolean isMain() {
+        return !StringUtils.hasText(this.agentId);
+    }
 
     @Nullable
     public String chatModel() {
@@ -87,7 +89,11 @@ public class Agent {
 
             contextChanged("ответы инструментов");
         }
-        publisher.publishEvent(new AgentEvent.TurnLimitReached(agentProperties.maxTurns()));
+        if (isMain()) {
+            publisher.publishEvent(new AgentEvent.TurnLimitReached(agentProperties.maxTurns()));
+        }
+
+
         publisher.publishEvent(new AgentEvent.TurnFinished(Duration.between(startTime, Instant.now()), agentProperties.maxTurns()));
         return "Достигнут предел в %d итераций — задача не завершена.".formatted(agentProperties.maxTurns());
 
@@ -110,15 +116,15 @@ public class Agent {
         List<ToolResponseMessage.ToolResponse> toolResponses = new ArrayList<>();
         boolean anyBlocked = false;
         for (AssistantMessage.ToolCall toolCall : assistantMessage.getToolCalls()) {
-            ToolResult toolResult = repeatedCallGuard.execute(toolRegistry,toolCall,publisher);
+            ToolResult toolResult = repeatedCallGuard.execute(toolRegistry, toolCall, publisher);
             anyBlocked |= repeatedCallGuard.isBlocked();
             todos.countToolResult(toolCall.arguments(), toolResult);
             toolResponses.add(new ToolResponseMessage.ToolResponse(toolCall.id(), toolCall.name(), toolResult.content()));
         }
         conversation.addToolResponses(ToolResponseMessage.builder().responses(toolResponses).build());
-        if(anyBlocked){
+        if (anyBlocked) {
             conversation.addUserMessage(RepeatedCallGuard.BLOCK_NOTICE);
-        }else {
+        } else {
             todos.reminderAfterToolResults().ifPresent(conversation::addSystemReminder);
         }
     }
@@ -133,5 +139,53 @@ public class Agent {
                                 .toolCallbacks((springAiToolAdapter.tools()))
                 )
                 .build();
+    }
+
+    public static class Builder {
+        public TodoStore todos;
+        private String systemPrompt;
+        private final Compactor compactor;
+        private final ChatModel chatModel;
+        private final AgentProperty agentProperties;
+        private final ApplicationEventPublisher publisher;
+        public SpringAiToolCallbackAdapter springAiToolAdapter;
+
+
+        public Builder(Compactor compactor, ChatModel chatModel, AgentProperty agentProperties, ApplicationEventPublisher publisher) {
+            this.compactor = compactor;
+            this.chatModel = chatModel;
+            this.publisher = publisher;
+            this.agentProperties = agentProperties;
+        }
+
+        private ToolRegistry toolRegistry;
+        private ContextManager contextManager;
+
+        private @Nullable String agentId = null;
+
+        public Builder toolRegistry(ToolRegistry toolRegistry) {
+            this.toolRegistry = toolRegistry;
+            return this;
+        }
+
+        public Builder todoStore(TodoStore todoStore) {
+            this.todoStore = todoStore;
+            return this;
+        }
+
+        public Builder contextManager(ContextManager contextManager) {
+            this.contextManager = contextManager;
+            this.systemPrompt = contextManager.systemPrompt();
+            return this;
+        }
+
+        public Builder agentId(String agentId) {
+            this.agentId = agentId;
+            return this;
+        }
+
+        public Agent build() {
+            return new Agent(this);
+        }
     }
 }

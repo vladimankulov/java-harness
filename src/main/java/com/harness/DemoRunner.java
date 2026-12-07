@@ -26,7 +26,7 @@ public class DemoRunner implements CommandLineRunner {
                 пусть выпишет дословно, как в файле, все различные ключи, которые встречаются в карточках, к каждому — \
                 один пример значения, а потом отдельно перечислит, какие из этих ключей означают одно и то же. \
                 Последний пункт — словарь синонимов и код find, его делай сам.
-                Когда допишешь, проверь себя: запусти .\\mvnw.cmd test -Dgroups=mission -Dexcluded.groups= \
+                Когда допишешь, проверь себя: запусти ./mvnw test -Dgroups=mission -Dexcluded.groups= \
                 -Dtest=PhoneBookMissionTest и, если тест красный, исправь код."""));
     }
 }
