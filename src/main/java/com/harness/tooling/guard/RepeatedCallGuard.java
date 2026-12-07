@@ -42,7 +42,7 @@ public class RepeatedCallGuard {
     public ToolResult execute(ToolRegistry registry, AssistantMessage.ToolCall toolCall, ApplicationEventPublisher publisher) {
         Call call = new Call(toolCall.name(), toolCall.arguments());
 
-        if (!lastCall.equals(call)) {
+        if (!call.equals(lastCall)) {
             callCount = 0;
             lastCall = call;
         }

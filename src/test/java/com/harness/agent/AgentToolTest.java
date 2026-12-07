@@ -1,8 +1,9 @@
 package com.harness.agent;
 
-import com.harness.TestPermissionConfig;
-import com.harness.tool.Tool;
-import com.harness.tool.ToolRegistry;
+
+import com.harness.tooling.Tool;
+import com.harness.tooling.ToolRegistry;
+import fixtures.TestPermissionConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;

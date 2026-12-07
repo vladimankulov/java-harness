@@ -3,13 +3,13 @@ package com.harness.agent;
 import com.harness.agent.event.AgentEvent;
 import com.harness.agent.property.AgentProperty;
 import com.harness.agent.tool.adapter.SpringAiToolCallbackAdapter;
-import com.harness.context.ContextManager;
 import com.harness.context.compact.Compactor;
 import com.harness.model.conversation.Conversation;
 import com.harness.model.tooling.ToolResult;
 import com.harness.tooling.TodoStore;
 import com.harness.tooling.ToolRegistry;
 import com.harness.tooling.guard.RepeatedCallGuard;
+import com.harness.tooling.impl.SubAgentTool;
 import org.jspecify.annotations.Nullable;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
@@ -39,7 +39,9 @@ public class Agent {
     private final SpringAiToolCallbackAdapter springAiToolAdapter;
     private final @Nullable String agentId;
 
-    /** Список типов агентов передаётся один раз за разговор. */
+    /**
+     * Список типов агентов передаётся один раз за разговор.
+     */
     private boolean agentsListed;
 
 
@@ -49,7 +51,7 @@ public class Agent {
         this.agentProperties = builder.properties;
         this.compactor = builder.compactor;
         this.toolRegistry = Objects.requireNonNull(builder.tools, "tools");
-        this.springAiToolAdapter = new SpringAiToolAdapter(toolRegistry);
+        this.springAiToolAdapter = new SpringAiToolCallbackAdapter(toolRegistry);
         this.conversation = new Conversation(Objects.requireNonNull(builder.systemPrompt, "systemPrompt"));
         this.todos = Objects.requireNonNull(builder.todos, "todos");
         this.agentId = builder.agentId;
@@ -74,8 +76,8 @@ public class Agent {
         conversation.addUserMessage(userMessage);
         if (isMain()) {
             if (!agentsListed && toolRegistry.tools().stream()
-                    .anyMatch(tool -> tool.name().equals(AgentTool.NAME))) {
-                conversation.addSystemReminder(AgentTool.LISTING_REMINDER);
+                    .anyMatch(tool -> tool.name().equals(SubAgentTool.NAME))) {
+                conversation.addSystemReminder(SubAgentTool.LISTING_REMINDER);
                 agentsListed = true;
             }
             todos.reminderAfterUserMessage().ifPresent(conversation::addSystemReminder);
@@ -91,7 +93,7 @@ public class Agent {
             conversation.countedByModel(response.getMetadata().getUsage());
             publisher.publishEvent(new AgentEvent.AgentSpoke(assistantMessage.getText()));
             contextChanged("ответ модели");
-            if(!assistantMessage.hasToolCalls()){
+            if (!assistantMessage.hasToolCalls()) {
                 if (isMain()) {
                     publisher.publishEvent(new AgentEvent.TurnFinished(Duration.between(startTime, Instant.now()), iteration));
                 }
@@ -134,7 +136,7 @@ public class Agent {
             toolResponses.add(new ToolResponseMessage.ToolResponse(toolCall.id(), toolCall.name(), toolResult.content()));
         }
         conversation.addToolResponses(ToolResponseMessage.builder().responses(toolResponses).build());
-        if(anyBlocked){
+        if (anyBlocked) {
             conversation.addUserMessage(RepeatedCallGuard.BLOCK_NOTICE);
         } else if (isMain()) {
             todos.reminderAfterToolResults().ifPresent(conversation::addSystemReminder);
@@ -157,7 +159,7 @@ public class Agent {
 
         private final ChatModel chatModel;
         private final ApplicationEventPublisher publisher;
-        private final AgentProperties properties;
+        private final AgentProperty properties;
         private final Compactor compactor;
 
         private @Nullable ToolRegistry tools;
@@ -165,7 +167,7 @@ public class Agent {
         private @Nullable TodoStore todos;
         private @Nullable String agentId;
 
-        Builder(ChatModel chatModel, ApplicationEventPublisher publisher, AgentProperties properties, Compactor compactor) {
+        public Builder(ChatModel chatModel, ApplicationEventPublisher publisher, AgentProperty properties, Compactor compactor) {
             this.chatModel = chatModel;
             this.publisher = publisher;
             this.properties = properties;
@@ -187,7 +189,9 @@ public class Agent {
             return this;
         }
 
-        /** Номер есть только у субагента: главного отличает как раз то, что номера у него нет. */
+        /**
+         * Номер есть только у субагента: главного отличает как раз то, что номера у него нет.
+         */
         public Builder agentId(String agentId) {
             this.agentId = agentId;
             return this;

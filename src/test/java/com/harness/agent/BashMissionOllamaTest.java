@@ -89,10 +89,10 @@ class BashMissionOllamaTest {
                         properties);
         Agent agent = new Agent.Builder(
                 chatModel, events, properties,
-                new com.harness.context.Compactor(chatModel, events, 16_384))
+                new Compactor(chatModel, events, 16_384))
                 .tools(registry)
                 .systemPrompt(context.systemPrompt())
-                .todos(new com.harness.tool.TodoStore(16_384))
+                .todos(new TodoStore(16_384))
                 .build();
 
         String answer = agent.run("Запусти тесты проекта и скажи, всё ли зелено.");
