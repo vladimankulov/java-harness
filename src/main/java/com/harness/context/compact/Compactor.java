@@ -60,15 +60,7 @@ public class Compactor {
         if (conversation.tokens() < this.compactThreshold) {
             return null;
         }
-
-        List<Message> messages = new ArrayList<>(conversation.toPromptMessages());
-        messages.add(new UserMessage(AUTO_COMPACT_REQUEST));
-
-        String summary = chatModel.call(new Prompt(messages)).getResult().getOutput().getText();
-        conversation.replaceWithSummary(AUTO_COMPACT_EXPLANATION_HEADER + summary);
-        publisher.publishEvent(new AgentEvent.ContextChanged("autoCompact"));
-        return summary;
-
+        return compact(conversation);
     }
 
     public String microCompact(Conversation conversation) {
@@ -81,4 +73,15 @@ public class Compactor {
         }
         return null;
     }
+
+    public String compact(Conversation conversation) {
+        List<Message> messages = new ArrayList<>(conversation.toPromptMessages());
+        messages.add(new UserMessage(AUTO_COMPACT_REQUEST));
+
+        String summary = chatModel.call(new Prompt(messages)).getResult().getOutput().getText();
+        conversation.replaceWithSummary(AUTO_COMPACT_EXPLANATION_HEADER + summary);
+        publisher.publishEvent(new AgentEvent.ContextChanged("autoCompact"));
+        return summary;
+    }
+
 }

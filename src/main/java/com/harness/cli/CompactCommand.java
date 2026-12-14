@@ -1,9 +1,9 @@
 package com.harness.cli;
 
 import com.harness.agent.Agent;
-import com.harness.agent.Conversation;
 import com.harness.cli.CommandResult.Text;
-import com.harness.context.Compactor;
+import com.harness.context.compact.Compactor;
+import com.harness.model.conversation.Conversation;
 import org.springframework.stereotype.Component;
 
 /**

@@ -6,6 +6,7 @@ import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
+import reactor.core.publisher.Flux;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -45,6 +46,20 @@ public class ScriptedChatModel implements ChatModel {
             );
         }
         return new ChatResponse(List.of(new Generation(next)));
+    }
+
+    @Override
+    public Flux<ChatResponse> stream(Prompt prompt) {
+        AssistantMessage next = call(prompt).getResult().getOutput();
+        String text = next.getText() == null ? "" : next.getText();
+        List<ChatResponse> chunks = new ArrayList<>();
+        for (int i = 0; i < text.length(); i += 3) {
+            String piece = text.substring(i, Math.min(i + 3, text.length()));
+            chunks.add(new ChatResponse(List.of(new Generation(new AssistantMessage(piece)))));
+        }
+        AssistantMessage last = AssistantMessage.builder().content("").toolCalls(next.getToolCalls()).build();
+        chunks.add(new ChatResponse(List.of(new Generation(last))));
+        return Flux.fromIterable(chunks);
     }
 
     public List<Prompt> getReceivedPrompts() {

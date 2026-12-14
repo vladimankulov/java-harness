@@ -1,7 +1,6 @@
 package com.harness.cli;
 
 import com.harness.agent.Agent;
-import com.harness.agent.RepeatedCallGuard;
 import com.harness.cli.CommandResult.Exit;
 import com.harness.cli.CommandResult.Prompt;
 import com.harness.cli.CommandResult.Text;
@@ -12,8 +11,6 @@ import org.springframework.stereotype.Component;
 
 import java.io.BufferedReader;
 import java.io.IOException;
-
-import static com.harness.permission.PermissionDecision.ask;
 
 @Component
 @Profile("!test")

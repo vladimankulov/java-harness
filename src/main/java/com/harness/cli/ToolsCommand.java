@@ -1,14 +1,16 @@
 package com.harness.cli;
 
 import com.harness.cli.CommandResult.Text;
-import com.harness.tool.Tool;
-import com.harness.tool.ToolRegistry;
+import com.harness.tooling.Tool;
+import com.harness.tooling.ToolRegistry;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.stream.Collectors;
 
-/** {@code /tools} — чем агент располагает и кто из инструментов меняет проект. */
+/**
+ * {@code /tools} — чем агент располагает и кто из инструментов меняет проект.
+ */
 @Component
 class ToolsCommand implements SlashCommand {
 

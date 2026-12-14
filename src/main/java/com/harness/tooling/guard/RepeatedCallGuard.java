@@ -24,7 +24,7 @@ public class RepeatedCallGuard {
     public final int LIMIT = 3;
 
     private static final String REFUSAL = """
-            Your last tool call was blocked and not executed.
+            Your last tool call was blocked and NOT executed.
             %s %s
             Last result: %s
             Do not send this call tool again. Your next tool call must be differ from it in a tool name or arguments.
@@ -48,8 +48,8 @@ public class RepeatedCallGuard {
         }
         callCount += 1;
         if (isBlocked()) {
-            publisher.publishEvent(new AgentEvent.RepeatedCallBlocked(lastCall.name, LIMIT));
-            return ToolResult.error(REFUSAL.formatted(lastCall.name, lastCall.arguments, lastResult.content()));
+            publisher.publishEvent(new AgentEvent.RepeatedCallBlocked(lastCall.name, callCount));
+            return ToolResult.error(REFUSAL.formatted(toolCall.name(), toolCall.arguments(), lastResult.content()));
         }
         lastResult = registry.execute(toolCall.name(), toolCall.arguments());
         return lastResult;

@@ -4,6 +4,7 @@ import com.harness.agent.Agent;
 import com.harness.agent.event.AgentEvent;
 import com.harness.agent.property.AgentProperty;
 import com.harness.config.property.PermissionProperty;
+import com.harness.context.ContextManager;
 import com.harness.model.conversation.Conversation;
 import com.harness.model.permission.enums.PermissionMode;
 import com.harness.tooling.guard.WorkspaceGuard;
@@ -25,8 +26,6 @@ import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 
 class HudTest {
 
-    private ByteArrayOutputStream buffer;
-    private Conversation conversation;
     private Hud hud;
     private Agent agent;
     private Conversation conversation;
@@ -49,8 +48,8 @@ class HudTest {
                                 new PrintStream(buffer, true, StandardCharsets.UTF_8)),
                         agent,
                         List.of(),
-                        com.harness.TestPermissionConfig.evaluator(
-                                com.harness.TestPermissionConfig.permissive()),
+                        TestPermissionConfig.evaluator(
+                                TestPermissionConfig.permissive()),
                         16384, Mockito.mock(ContextManager.class), List.of());
     }
 
@@ -154,7 +153,7 @@ class HudTest {
                         List.of(new BashTool(new WorkspaceGuard(properties))),
                         TestPermissionConfig.evaluator(
                                 TestPermissionConfig.permissive()),
-                        16384);
+                        16384, Mockito.mock(ContextManager.class), List.of());
         List<BootLine> lines =
                 org.springframework.test.util.ReflectionTestUtils.invokeMethod(
                         monitor, "collectBootLines", 160);

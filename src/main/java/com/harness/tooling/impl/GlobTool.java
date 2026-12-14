@@ -20,6 +20,7 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.PathMatcher;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
@@ -134,16 +135,29 @@ public class GlobTool implements Tool<GlobTool.Input> {
     }
 
     public static PathMatcher matcherFor(String pattern) {
-        final String globPattern = "glob:";
-        final String findAll = "**/";
+        List<PathMatcher> variants = withoutDoubleStars(pattern).stream()
+                .map(variant -> FileSystems.getDefault().getPathMatcher("glob:" + variant))
+                .toList();
+        return path -> variants.stream().anyMatch(matcher -> matcher.matches(path));
+    }
 
-        PathMatcher asWritten = FileSystems.getDefault().getPathMatcher(globPattern + pattern);
-        if (!pattern.startsWith(findAll)) {
-            return asWritten;
-        } else {
-            PathMatcher rootMatcher = FileSystems.getDefault().getPathMatcher(globPattern + pattern.substring(3));
-            return path -> asWritten.matches(path) || rootMatcher.matches(path);
+    /** Шаблон как написан и все его варианты без отдельных кусков {@code **}{@code /}. */
+    private static List<String> withoutDoubleStars(String pattern) {
+        return withoutDoubleStars(pattern, 0).stream().distinct().toList();
+    }
+
+    private static List<String> withoutDoubleStars(String pattern, int from) {
+        String findAll = "**/";
+        int at = pattern.indexOf(findAll, from);
+        while (at > 0 && pattern.charAt(at - 1) != '/') {
+            at = pattern.indexOf(findAll, at + 1);
         }
+        if (at < 0) {
+            return List.of(pattern);
+        }
+        List<String> variants = new ArrayList<>(withoutDoubleStars(pattern, at + 3));
+        variants.addAll(withoutDoubleStars(pattern.substring(0, at) + pattern.substring(at + 3), at));
+        return variants;
     }
 
     public record Input(

@@ -1,8 +1,10 @@
 package com.harness.agent;
 
+import com.harness.agent.event.AgentEvent;
 import com.harness.model.tooling.ToolContext;
 import com.harness.model.tooling.ToolResult;
 import com.harness.tooling.Tool;
+import com.harness.tooling.guard.RepeatedCallGuard;
 import com.harness.tooling.impl.TodoWriteTool;
 import fixtures.RecordingEventPublisher;
 import fixtures.ScriptedChatModel;
@@ -173,9 +175,9 @@ class AgentLoopTest {
             model.then(toolCall("same-" + i, "Spy", "{\"value\":\"missing\"}"));
         }
         model.then(AssistantMessage.builder().content("").toolCalls(List.of(
-                new AssistantMessage.ToolCall("same-4", "function", "Spy", "{\"value\":\"missing\"}"),
-                new AssistantMessage.ToolCall("still-same", "function", "Spy", "{\"value\":\"missing\"}"),
-                new AssistantMessage.ToolCall("different-in-batch", "function", "Spy", "{\"value\":\"in batch\"}")))
+                        new AssistantMessage.ToolCall("same-4", "function", "Spy", "{\"value\":\"missing\"}"),
+                        new AssistantMessage.ToolCall("still-same", "function", "Spy", "{\"value\":\"missing\"}"),
+                        new AssistantMessage.ToolCall("different-in-batch", "function", "Spy", "{\"value\":\"in batch\"}")))
                 .build());
         model.then(toolCall("fresh-after-other-call", "Spy", "{\"value\":\"missing\"}"));
         model.then(new AssistantMessage("Класс не найден, поиск остановлен."));
@@ -187,10 +189,10 @@ class AgentLoopTest {
         assertThat(publisher.events()).filteredOn(AgentEvent.RepeatedCallBlocked.class::isInstance)
                 .containsExactly(new AgentEvent.RepeatedCallBlocked("Spy", 4), new AgentEvent.RepeatedCallBlocked("Spy", 5));
 
-        List<Message> afterBlock = model.receivedPrompts().get(4).getInstructions();
+        List<Message> afterBlock = model.getReceivedPrompts().get(4).getInstructions();
         ToolResponseMessage responses = (ToolResponseMessage) afterBlock.get(afterBlock.size() - 2);
         assertThat(afterBlock.getLast().getMessageType()).isEqualTo(MessageType.USER);
-        assertThat(afterBlock.getLast().getText()).isEqualTo(Agent.BLOCK_NOTICE);
+        assertThat(afterBlock.getLast().getText()).isEqualTo(RepeatedCallGuard.BLOCK_NOTICE);
         assertThat(responses.getResponses()).extracting(ToolResponseMessage.ToolResponse::id)
                 .containsExactly("same-4", "still-same", "different-in-batch");
         assertThat(responses.getResponses().subList(0, 2))
@@ -221,7 +223,7 @@ class AgentLoopTest {
         assertThat(history).filteredOn(message -> message.getMessageType() == MessageType.USER)
                 .extracting(Message::getText)
                 .filteredOn(text -> text.startsWith("TOOL CALL BLOCKED"))
-                .containsExactly(Agent.BLOCK_NOTICE, Agent.BLOCK_NOTICE);
+                .containsExactly(RepeatedCallGuard.BLOCK_NOTICE, RepeatedCallGuard.BLOCK_NOTICE);
         assertThat(history.stream()
                 .filter(ToolResponseMessage.class::isInstance)
                 .map(ToolResponseMessage.class::cast)
@@ -250,8 +252,8 @@ class AgentLoopTest {
             model.then(toolCall("read-" + i, "Spy", "{\"value\":\"read\"}"));
         }
         model.then(AssistantMessage.builder().content("").toolCalls(List.of(
-                new AssistantMessage.ToolCall("edit", "function", "Spy", "{\"value\":\"edit\"}"),
-                new AssistantMessage.ToolCall("verify", "function", "Spy", "{\"value\":\"read\"}")))
+                        new AssistantMessage.ToolCall("edit", "function", "Spy", "{\"value\":\"edit\"}"),
+                        new AssistantMessage.ToolCall("verify", "function", "Spy", "{\"value\":\"read\"}")))
                 .build());
         model.then(new AssistantMessage("Перечитал файл после правки."));
 

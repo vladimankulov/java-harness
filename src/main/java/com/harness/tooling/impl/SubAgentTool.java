@@ -2,6 +2,7 @@ package com.harness.tooling.impl;
 
 import com.harness.agent.Agent;
 import com.harness.agent.SubAgentFactory;
+import com.harness.agent.event.AgentEvent;
 import com.harness.model.tooling.ToolContext;
 import com.harness.model.tooling.ToolResult;
 import com.harness.tooling.Tool;
@@ -9,6 +10,9 @@ import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
+
+import java.time.Duration;
+import java.time.Instant;
 
 @Component
 public class SubAgentTool implements Tool<SubAgentTool.Input> {
@@ -70,15 +74,17 @@ public class SubAgentTool implements Tool<SubAgentTool.Input> {
             return ToolResult.error("prompt for sub agent cannot be null or empty");
         }
 
+        Instant start = Instant.now();
+        eventPublisher.publishEvent(new AgentEvent.SubagentStarted(input.description));
         Agent subAgent = subAgentFactory.create();
-
         String report = subAgent.run(input.prompt);
+        eventPublisher.publishEvent(new AgentEvent.SubagentFinished(input.description, report.length(), Duration.between(start, Instant.now())));
         return ToolResult.ok(report + "\n\n" + AFTER_REPORT);
     }
 
     public record Input(
-            @ToolParam(description = "The task for the agent to perform") String prompt,
-            @ToolParam(description = "A short 3-5 word description of the task") String description
+            @ToolParam(description = "A short 3-5 word description of the task") String description,
+            @ToolParam(description = "The task for the agent to perform") String prompt
     ) {
     }
 }

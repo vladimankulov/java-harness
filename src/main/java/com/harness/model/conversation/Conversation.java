@@ -104,4 +104,14 @@ public class Conversation {
         }
         return freed;
     }
+
+    public void clear() {
+        this.messages.clear();
+        this.countedMessages = 0;
+        this.countedTokens = 0;
+    }
+
+    public boolean isEmpty() {
+        return false;
+    }
 }
