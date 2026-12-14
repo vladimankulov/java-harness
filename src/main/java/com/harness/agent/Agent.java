@@ -13,8 +13,10 @@ import com.harness.tooling.impl.SubAgentTool;
 import org.jspecify.annotations.Nullable;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
+import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
@@ -26,6 +28,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 public class Agent {
 
@@ -71,6 +74,11 @@ public class Agent {
     }
 
     public String run(String userMessage) {
+        return run(userMessage, text -> { });
+    }
+
+    /** Тот же ход, но текст модели отдаётся кусочками, по мере генерации. Ответ всё равно возвращается. */
+    public String run(String userMessage, Consumer<String> onText) {
         Instant startTime = Instant.now();
         compactor.autoCompact(conversation);
         conversation.addUserMessage(userMessage);
@@ -87,10 +95,7 @@ public class Agent {
         RepeatedCallGuard repeatedCallGuard = new RepeatedCallGuard();
         for (int iteration = 1; iteration <= agentProperties.maxTurns(); iteration++) {
             compactor.microCompact(conversation);
-            ChatResponse response = askModel();
-            AssistantMessage assistantMessage = response.getResult().getOutput();
-            conversation.addAssistantMessage(assistantMessage);
-            conversation.countedByModel(response.getMetadata().getUsage());
+            AssistantMessage assistantMessage = askModel(onText);
             publisher.publishEvent(new AgentEvent.AgentSpoke(assistantMessage.getText()));
             contextChanged("ответ модели");
             if (!assistantMessage.hasToolCalls()) {
@@ -111,13 +116,49 @@ public class Agent {
 
     }
 
-    private ChatResponse askModel() {
+    /**
+     * Запрос потоком: текст приходит кусочками, вызовы инструментов — готовыми, одним куском.
+     * Текст склеиваем, вызовы собираем, счёт токенов берём из последнего куска.
+     */
+    private AssistantMessage askModel(Consumer<String> onText) {
         Prompt prompt = Prompt.builder()
                 .messages(conversation.toPromptMessages())
                 .chatOptions(toolOptions())
                 .build();
+        StringBuilder text = new StringBuilder();
+        List<AssistantMessage.ToolCall> toolCalls = new ArrayList<>();
+        @Nullable Usage usage = null;
+        for (ChatResponse chunk : chatModel.stream(prompt).toIterable()) {
+            Generation generation = chunk.getResult();
+            if (generation != null) {
+                AssistantMessage part = generation.getOutput();
+                String piece = part.getText();
+                if (piece != null && !piece.isEmpty()) {
+                    text.append(piece);
+                    onText.accept(piece);
+                }
+                toolCalls.addAll(part.getToolCalls());
+            }
+            if (hasUsage(chunk)) {
+                usage = chunk.getMetadata().getUsage();
+            }
+        }
+        // Текст кончился — переводим строку, иначе следующая строка монитора приклеится к ответу.
+        if (!text.isEmpty()) {
+            onText.accept(System.lineSeparator());
+        }
+        AssistantMessage answer = AssistantMessage.builder().content(text.toString()).toolCalls(toolCalls).build();
+        conversation.addAssistantMessage(answer);
+        if (usage != null) {
+            conversation.countedByModel(usage);
+        }
+        return answer;
+    }
 
-        return chatModel.call(prompt);
+    /** Промежуточные куски приходят с нулями: расход провайдер сообщает один раз, в последнем. */
+    private static boolean hasUsage(ChatResponse chunk) {
+        Integer total = chunk.getMetadata().getUsage().getTotalTokens();
+        return total != null && total > 0;
     }
 
     private void contextChanged(String cause) {

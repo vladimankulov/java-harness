@@ -64,9 +64,16 @@ public class Repl implements CommandLineRunner {
         return input.readLine();
     }
 
+    /** Ответ печатается кусочками, по мере генерации. Возвращённый целиком нужен тестам и субагенту. */
     private void ask(String question) {
-        System.out.println(agent.run(question));
+        agent.run(question, this::show);
         System.out.println();
+    }
+
+    /** Кусок без перевода строки застрял бы в буфере — выталкиваем сразу. */
+    private void show(String piece) {
+        System.out.print(piece);
+        System.out.flush();
     }
 
 
